@@ -2,240 +2,349 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Cash Tally — Fast Currency Calculator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body{font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
-    .note-card{transition:transform .15s ease, box-shadow .2s ease}
-    .note-card:hover{transform:translateY(-2px); box-shadow:0 8px 16px -6px rgba(0,0,0,.25)}
-    .count-input{width:70px;text-align:center;border:none;background:transparent;font-size:1.25rem;font-weight:600}
-    .count-input:focus{outline:none;background:rgba(255,255,255,.6);border-radius:.5rem}
-    .h-note{height:120px}
+    :root{--note-ratio:0.42}
+    html,body{height:100%}
+    body{font-family:'Inter',sans-serif}
+    /* Cards */
+    .note-card{transition:transform .12s ease, box-shadow .18s ease}
+    .note-card:hover{transform:translateY(-1px); box-shadow:0 10px 18px -10px rgba(0,0,0,.25)}
+    .count-input{width:84px;text-align:center;border:none;background:transparent;font-size:1.6rem;font-weight:800}
+    .count-input:focus{outline:none;background:rgba(255,255,255,.65);border-radius:.5rem}
+    .h-note{height:clamp(120px, 34vw*var(--note-ratio), 176px)}
     .note-aspect{aspect-ratio:160/68}
-    .coin-size{width:72px;height:72px}
-    .floating-summary{position:sticky;top:0;z-index:50;background:rgba(255,255,255,0.9);backdrop-filter:blur(6px);border-bottom:1px solid #e5e7eb;}
+    .coin-size{width:90px;height:90px}
+    .btn-press:active{transform:translateY(1px)}
 
-    /* Print styles */
-    .no-print{display:block}
-    .print-only{display:none}
-    @media print{
-      @page{size:A4;margin:12mm}
-      html,body{background:#fff !important;color:#000 !important}
-      .no-print{display:none !important}
-      .print-only{display:block !important}
-      *{box-shadow:none !important; text-shadow:none !important}
-      .print-title{font-size:18px; font-weight:800; margin:0}
-      .print-meta{font-size:11px; color:#444; margin:0}
-      .print-header{display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:8px}
-      .print-table{width:100%; border-collapse:collapse; font-size:12px}
-      .print-table th,.print-table td{border:1px solid #999; padding:6px 8px}
-      .print-table th{font-weight:700; background:#f2f2f2}
-      .num{text-align:right}
-      .print-totals{margin-top:8px; display:flex; gap:16px; justify-content:flex-end; font-size:13px}
-    }
+    /* Sticky toolbar + floating pill */
+    .toolbar{position:sticky; top:0; z-index:30; backdrop-filter:blur(8px)}
+    .floating-total{position:fixed; right:1rem; bottom:1rem; z-index:40}
+    .floating-total .pill{box-shadow:0 10px 28px -12px rgba(0,0,0,.35)}
+
+    /* Dense (compact) mode */
+    .dense .h-note{height:clamp(112px, 30vw*var(--note-ratio), 164px)}
+    .dense .note-card [data-section="top"]{padding:.5rem .75rem .25rem .75rem}
+    .dense .note-card [data-section="controls"]{padding:.5rem}
+    .dense .note-card [data-section="controls"] .btn-press{padding:.35rem .5rem}
+    .dense .note-card [data-section="bottom"]{padding:.5rem .75rem .75rem .75rem}
+    .dense .count-input{font-size:1.4rem;width:76px}
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800">
-
-  <!-- APP (hidden when printing) -->
-  <div class="mx-auto max-w-5xl p-4 md:p-6 space-y-4 no-print">
-
-    <!-- Floating Summary -->
-    <section class="floating-summary p-3 flex items-center justify-between">
-      <div class="flex items-center gap-6">
-        <h1 class="text-xl md:text-2xl font-bold">Cash Tally</h1>
-        <p class="text-slate-600 hidden sm:block">Quick Indian currency calculator</p>
-      </div>
-      <div class="flex items-center gap-6">
-        <div class="text-center">
-          <p class="text-xs text-slate-500">Total Notes & Coins</p>
-          <p id="total-items" class="text-lg font-bold text-slate-900">0</p>
+  <div class="mx-auto max-w-6xl">
+    <!-- Sticky Toolbar (header + controls + totals) -->
+    <div class="toolbar bg-white/85 border-b border-slate-200">
+      <div class="px-4 md:px-8 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-center gap-3">
+          <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900">Cash Tally</h1>
+          <div class="hidden sm:block text-slate-600 text-sm">Fast Indian currency calculator</div>
         </div>
-        <div class="text-right">
-          <p class="text-xs text-slate-500">Grand Total</p>
-          <p id="grand-total" class="text-xl md:text-2xl font-extrabold text-indigo-600">₹ 0</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="inline-flex items-center gap-2 bg-white/80 backdrop-blur rounded-xl px-3 py-2 shadow-sm border border-slate-200">
+            <input id="toggle-realistic" type="checkbox" class="accent-indigo-600">
+            <span class="text-sm font-medium text-slate-700">Realistic notes</span>
+          </label>
+          <label class="inline-flex items-center gap-2 bg-white/80 backdrop-blur rounded-xl px-3 py-2 shadow-sm border border-slate-200">
+            <input id="toggle-compact" type="checkbox" class="accent-indigo-600">
+            <span class="text-sm font-medium text-slate-700">Compact</span>
+          </label>
+          <label class="inline-flex items-center gap-2 bg-white/80 backdrop-blur rounded-xl px-3 py-2 shadow-sm border border-slate-200">
+            <input id="toggle-dark" type="checkbox" class="accent-indigo-600">
+            <span class="text-sm font-medium text-slate-700">Dark</span>
+          </label>
+          <button id="print-summary" class="btn-press rounded-xl bg-indigo-600 text-white font-semibold px-4 py-2 shadow-sm hover:bg-indigo-700">Print</button>
         </div>
       </div>
-    </section>
-
-    <!-- Controls Row -->
-    <section class="flex flex-wrap items-center justify-between gap-2 mt-2">
-      <div class="flex items-center gap-2">
-        <button id="clear-all" class="rounded-lg bg-rose-500 text-white font-medium px-3 py-1.5 hover:bg-rose-600">Clear all</button>
-        <select id="sort-order" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm font-medium">
-          <option value="desc">High → Low</option>
-          <option value="asc">Low → High</option>
-        </select>
+      <div class="px-4 md:px-8 pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <button id="clear-all" class="btn-press inline-flex items-center gap-2 rounded-xl bg-rose-500 text-white font-semibold px-3 py-2 hover:bg-rose-600">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="-ml-1"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+            Clear all
+          </button>
+          <div class="flex items-center gap-2 rounded-xl bg-white/80 backdrop-blur px-3 py-2 shadow-sm border border-slate-200">
+            <span class="text-sm text-slate-600">Sort</span>
+            <select id="sort-order" class="bg-transparent text-sm font-medium focus:outline-none">
+              <option value="desc">High → Low</option>
+              <option value="asc">Low → High</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex items-center gap-6">
+          <div class="text-center">
+            <p class="text-xs font-medium text-slate-500">Items</p>
+            <p id="total-items" class="text-xl font-bold text-slate-900">0</p>
+          </div>
+          <div class="text-right">
+            <p class="text-xs font-semibold text-slate-600">Grand Total</p>
+            <p id="grand-total" class="text-2xl md:text-3xl font-extrabold text-indigo-600">₹ 0</p>
+          </div>
+        </div>
       </div>
-      <div class="flex items-center gap-2">
-        <button id="print-summary" class="rounded-lg bg-indigo-600 text-white font-medium px-3 py-1.5 hover:bg-indigo-700">Print</button>
-      </div>
-    </section>
+    </div>
 
     <!-- Denominations Grid -->
-    <main id="grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4"></main>
+    <main id="grid" class="px-4 md:px-8 py-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4"></main>
   </div>
 
-  <!-- PRINT VIEW (shown only when printing) -->
-  <section id="print-root" class="print-only mx-auto" style="max-width: 720px;">
-    <div class="print-header">
-      <h2 class="print-title">Cash Tally — Summary</h2>
-      <p class="print-meta">Generated: <span id="print-generated"></span></p>
+  <!-- Floating grand total pill -->
+  <div id="floating-total" class="floating-total">
+    <div class="pill rounded-full bg-indigo-600 text-white font-bold text-lg px-5 py-3 flex items-center gap-2">
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20h12"/><path d="M8 13.5h8"/><path d="M12 3v15"/></svg>
+      <span id="floating-total-value">₹ 0</span>
     </div>
-    <table class="print-table">
-      <thead>
-        <tr>
-          <th style="text-align:left">Denomination</th>
-          <th class="num">Count</th>
-          <th class="num">Value</th>
-          <th class="num">Subtotal</th>
-        </tr>
-      </thead>
-      <tbody id="print-tbody"></tbody>
-      <tfoot>
-        <tr>
-          <th style="text-align:left">Totals</th>
-          <th class="num" id="print-total-items">0</th>
-          <th></th>
-          <th class="num" id="print-grand-total">₹ 0</th>
-        </tr>
-      </tfoot>
-    </table>
-    <div class="print-totals">
-      <div><strong>Total items:</strong> <span id="print-total-items-dup">0</span></div>
-      <div><strong>Grand total:</strong> <span id="print-grand-total-dup">₹ 0</span></div>
+  </div>
+
+  <footer class="bg-white/90 backdrop-blur border-t border-slate-200 mt-8">
+    <div class="mx-auto max-w-6xl px-4 md:px-8 py-4 text-sm text-slate-600 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+      <div>Values auto-save locally • Keyboard: + / - / digits / C</div>
+      <div>Denoms: ₹2000, 500, 200, 100, 50, 20, 10 notes • ₹20, 10, 5, 2, 1 coins</div>
     </div>
-  </section>
+  </footer>
 
   <script>
+  // --- Data ---
   const DENOMS = [
-    { v:2000, kind:'note', name:'₹2000' },
-    { v:500,  kind:'note', name:'₹500' },
-    { v:200,  kind:'note', name:'₹200' },
-    { v:100,  kind:'note', name:'₹100' },
-    { v:50,   kind:'note', name:'₹50' },
-    { v:20,   kind:'note', name:'₹20' },
-    { v:10,   kind:'note', name:'₹10' },
-    { v:20,   kind:'coin', name:'₹20 coin' },
-    { v:10,   kind:'coin', name:'₹10 coin' },
-    { v:5,    kind:'coin', name:'₹5 coin' },
-    { v:2,    kind:'coin', name:'₹2 coin' },
-    { v:1,    kind:'coin', name:'₹1 coin' },
+    { v:2000, kind:'note', name:'₹2000', theme:{bg:'#E3A0C0', edge:'#b96a8e', thread:'#7b3d57', text:'#3a2430'} },
+    { v:500,  kind:'note', name:'₹500',  theme:{bg:'#C7C9C7', edge:'#9aa09b', thread:'#6b6f6b', text:'#222'} },
+    { v:200,  kind:'note', name:'₹200',  theme:{bg:'#F6C670', edge:'#d6a24a', thread:'#ad7a24', text:'#2a1a0a'} },
+    { v:100,  kind:'note', name:'₹100',  theme:{bg:'#C2B3E0', edge:'#9a86c1', thread:'#6a55a1', text:'#251b4d'} },
+    { v:50,   kind:'note', name:'₹50',   theme:{bg:'#9FD4E3', edge:'#6bb3c6', thread:'#2e7b8a', text:'#0d3b47'} },
+    { v:20,   kind:'note', name:'₹20',   theme:{bg:'#D6E57A', edge:'#baca4e', thread:'#8aa226', text:'#29350b'} },
+    { v:10,   kind:'note', name:'₹10',   theme:{bg:'#C7A98B', edge:'#a17f5e', thread:'#7a593d', text:'#3a2a1b'} },
+    { v:20,   kind:'coin', name:'₹20 coin', theme:{metal:'#b4b4b4', ring:'#e2e2e2', text:'#262626'} },
+    { v:10,   kind:'coin', name:'₹10 coin', theme:{metal:'#a2873d', ring:'#e6d39b', text:'#1f1b12'} },
+    { v:5,    kind:'coin', name:'₹5 coin',  theme:{metal:'#a58e43', ring:'#e2cf8a', text:'#1e1a12'} },
+    { v:2,    kind:'coin', name:'₹2 coin',  theme:{metal:'#c9c9c9', ring:'#efefef', text:'#222'} },
+    { v:1,    kind:'coin', name:'₹1 coin',  theme:{metal:'#cfcfcf', ring:'#f3f3f3', text:'#222'} },
   ];
 
+  // --- State ---
   const state = {
-    counts:{},
-    sort: localStorage.getItem('sort_order')||'desc'
+    counts: {},
+    realistic: JSON.parse(localStorage.getItem('realistic_notes')||'true'),
+    dark: JSON.parse(localStorage.getItem('dark_mode')||'false'),
+    compact: JSON.parse(localStorage.getItem('compact_mode')||'true'),
+    sort: localStorage.getItem('sort_order') || 'desc',
+    focused: null,
   };
-  const savedCounts = JSON.parse(localStorage.getItem('counts')||'{}');
-  DENOMS.forEach(d=> state.counts[d.v+':'+d.kind]=savedCounts[d.v+':'+d.kind]||0);
 
-  const fmt = n=> n.toLocaleString('en-IN');
-  const rupee = n=> `₹\u00A0${fmt(n)}`;
-  const grid = document.getElementById('grid');
+  // Restore saved counts
+  const savedCounts = JSON.parse(localStorage.getItem('counts')||'{}');
+  DENOMS.forEach(d => state.counts[d.v+':'+d.kind] = savedCounts[d.v+':'+d.kind] || 0);
+
+  // --- DOM helpers ---
+  const fmt = n => n.toLocaleString('en-IN');
+  const rupee = n => `₹\u00A0${fmt(n)}`;
+  const gridRoot = document.getElementById('grid');
   const totalItemsEl = document.getElementById('total-items');
   const grandTotalEl = document.getElementById('grand-total');
 
+  // --- SVG RENDERERS ---
+  function svgNote(theme, value) {
+    const serial = '0AA ' + String(100000 + (value%900000));
+    return `
+    <svg class="w-full note-aspect h-note" viewBox="0 0 160 68" role="img" aria-label="Banknote ₹${value}">
+      <defs>
+        <linearGradient id="g-bg-${value}" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="${theme.bg}"/>
+          <stop offset="100%" stop-color="${theme.edge}"/>
+        </linearGradient>
+        <pattern id="micro-${value}" patternUnits="userSpaceOnUse" width="8" height="4">
+          <text x="0" y="3.2" font-size="2.2" fill="${theme.thread}" opacity=".25">RBI</text>
+        </pattern>
+      </defs>
+      <!-- outer -->
+      <rect x="1" y="1" width="158" height="66" rx="3.5" fill="url(#g-bg-${value})" stroke="${theme.edge}" stroke-width="1"/>
+      <!-- inner frame -->
+      <rect x="4" y="4" width="152" height="60" rx="2.5" fill="none" stroke="${theme.edge}" stroke-dasharray="2 2" opacity=".7"/>
+      <!-- microtext area -->
+      <rect x="6" y="40" width="148" height="12" fill="url(#micro-${value})" opacity=".6"/>
+      <!-- security thread -->
+      <rect x="98" y="4" width="4" height="60" fill="${theme.thread}" opacity=".35"/>
+      <!-- watermark circle -->
+      <circle cx="24" cy="24" r="12" fill="rgba(255,255,255,.25)" stroke="${theme.edge}" stroke-opacity=".35" />
+      <!-- Gandhi silhouette minimal -->
+      <path d="M18 26c1.8-5.5 8.6-7.5 12.8-3.2 1.8 1.8 2.6 5 .8 7.2" fill="none" stroke="${theme.text}" stroke-width=".8" opacity=".55"/>
+      <path d="M25 21c2.5-1.6 6.2-1 7.5 1.2" fill="none" stroke="${theme.text}" stroke-width=".6" opacity=".45"/>
+      <!-- denomination big -->
+      <text x="10" y="17" font-size="9" font-weight="700" fill="${theme.text}">₹${value}</text>
+      <text x="10" y="36" font-size="3.2" fill="${theme.text}" opacity=".85">Reserve Bank of India • भारत</text>
+      <text x="120" y="16" font-size="3.2" fill="${theme.text}" opacity=".85">${serial}</text>
+      <!-- numeral window -->
+      <rect x="120" y="46" width="28" height="14" rx="1.5" fill="#fff" opacity=".6" stroke="${theme.edge}"/>
+      <text x="134" y="56" font-size="8.5" text-anchor="middle" font-weight="700" fill="${theme.text}">${value}</text>
+    </svg>`;
+  }
+
+  function svgCoin(theme, value){
+    return `
+    <svg class="coin-size" viewBox="0 0 100 100" role="img" aria-label="Coin ₹${value}">
+      <defs>
+        <radialGradient id="rg-${value}" cx="50%" cy="40%" r="60%">
+          <stop offset="0%" stop-color="${theme.ring}" />
+          <stop offset="100%" stop-color="${theme.metal}" />
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="46" fill="url(#rg-${value})" stroke="#999"/>
+      <circle cx="50" cy="50" r="38" fill="none" stroke="#8a8a8a" stroke-dasharray="2 2"/>
+      <text x="50" y="57" font-size="36" text-anchor="middle" font-weight="700" fill="${theme.text}">₹${value}</text>
+      <text x="50" y="78" font-size="9" text-anchor="middle" fill="${theme.text}" opacity=".8">भारत • INDIA</text>
+    </svg>`;
+  }
+
+  // --- Rendering ---
   function render(){
-    const order=[...DENOMS].sort((a,b)=> state.sort==='asc'?a.v-b.v:b.v-a.v);
-    grid.innerHTML='';
-    order.forEach(d=>{
-      const key=d.v+':'+d.kind;
-      const count=state.counts[key]||0;
+    document.documentElement.classList.toggle('dark', state.dark);
+    document.body.classList.toggle('bg-slate-950', state.dark);
+    document.body.classList.toggle('text-slate-100', state.dark);
+    document.body.classList.toggle('dense', state.compact);
 
-      const card=document.createElement('article');
-      card.className='note-card rounded-xl border bg-white p-2 text-center';
-      card.dataset.key=key;
-      card.innerHTML=`
-        <div class="text-sm font-semibold">${d.name}</div>
-        <div class="my-1 text-slate-600 text-xs">${d.kind}</div>
-        <div class="flex items-center justify-center gap-2">
-          <button data-action="minus" class="px-2 py-1 bg-slate-100 rounded">-</button>
-          <input class="count-input" value="${count}" data-key="${key}">
-          <button data-action="plus" class="px-2 py-1 bg-slate-100 rounded">+</button>
+    const order = [...DENOMS].sort((a,b)=> state.sort==='asc' ? a.v-b.v || a.kind.localeCompare(b.kind) : b.v-a.v || a.kind.localeCompare(b.kind));
+    const grid = gridRoot; grid.innerHTML = '';
+
+    order.forEach(d => {
+      const key = d.v+':'+d.kind;
+      const count = state.counts[key]||0;
+
+      const card = document.createElement('article');
+      card.tabIndex = 0;
+      card.className = 'note-card rounded-2xl overflow-hidden border bg-white shadow-sm border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 p-2';
+
+      const top = document.createElement('div');
+      top.className = 'flex items-start justify-between';
+      top.setAttribute('data-section','top');
+      top.innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-bold">${d.kind==='note' ? 'Note' : 'Coin'}</span>
+          <span class="text-slate-500 text-sm">₹${d.v}</span>
         </div>
-        <div class="text-xs text-slate-500 mt-1">Subtotal</div>
-        <div data-subtotal="${key}" class="font-bold text-sm">${rupee(d.v*count)}</div>
+        <button class="btn-press text-xs text-slate-600 hover:text-slate-900 border border-slate-200 rounded-lg px-2 py-1 bg-white" data-action="reset">Reset</button>
       `;
+
+      const visual = document.createElement('div');
+      visual.className = 'px-2 pt-2 flex items-center justify-center';
+      visual.innerHTML = state.realistic
+        ? (d.kind==='note' ? svgNote(d.theme,d.v) : svgCoin(d.theme,d.v))
+        : `<div class="w-full h-note note-aspect rounded-xl" style="background:${d.theme.bg||d.theme.metal}; border:2px dashed ${d.theme.edge||'#999'}"></div>`;
+
+      const controls = document.createElement('div');
+      controls.className = 'p-2 flex items-center justify-center gap-2';
+      controls.setAttribute('data-section','controls');
+      controls.innerHTML = `
+        <button class="btn-press rounded-full bg-slate-100 hover:bg-slate-200 px-3 py-2" data-action="minus" aria-label="minus">-</button>
+        <input class="count-input" inputmode="numeric" pattern="[0-9]*" value="${count}" data-key="${key}" aria-label="Count of ₹${d.v} ${d.kind}">
+        <button class="btn-press rounded-full bg-slate-100 hover:bg-slate-200 px-3 py-2" data-action="plus" aria-label="plus">+</button>
+      `;
+
+      const bottom = document.createElement('div');
+      bottom.className = 'px-2 pb-2 text-right';
+      bottom.setAttribute('data-section','bottom');
+      bottom.innerHTML = `
+        <p class="text-xs text-slate-500">Subtotal</p>
+        <p class="text-lg font-bold" data-subtotal="${key}">${rupee(d.v*count)}</p>
+      `;
+
+      card.append(top, visual, controls, bottom);
+      card.dataset.key = key;
       grid.appendChild(card);
+
+      // focus tracking for shortcuts
+      card.addEventListener('focusin', ()=> state.focused = key);
+      card.addEventListener('focusout', ()=> state.focused = null);
     });
+
     updateTotals();
   }
 
+  // --- Totals ---
   function updateTotals(){
-    let total=0,items=0;
+    let total = 0, items = 0;
     for(const d of DENOMS){
-      const key=d.v+':'+d.kind;
-      const c=Number(state.counts[key]||0);
-      total+=c*d.v; items+=c;
-      const st=document.querySelector(`[data-subtotal="${key}"]`);
-      if(st) st.textContent=rupee(c*d.v);
+      const key = d.v+':'+d.kind;
+      const c = Number(state.counts[key]||0);
+      total += c*d.v;
+      items += c;
+      const st = document.querySelector(`[data-subtotal="${key}"]`);
+      if(st) st.textContent = rupee(c*d.v);
     }
-    if(totalItemsEl) totalItemsEl.textContent=fmt(items);
-    if(grandTotalEl) grandTotalEl.textContent=rupee(total);
-    localStorage.setItem('counts',JSON.stringify(state.counts));
+    totalItemsEl.textContent = fmt(items);
+    grandTotalEl.textContent = rupee(total);
+    const floatEl = document.getElementById('floating-total-value');
+    if(floatEl) floatEl.textContent = rupee(total);
+    localStorage.setItem('counts', JSON.stringify(state.counts));
   }
 
-  // Build print layout just-in-time
-  function preparePrint(){
-    const tbody=document.getElementById('print-tbody');
-    if(!tbody) return;
-    tbody.innerHTML='';
-    let grand=0, items=0;
-    const order=[...DENOMS].sort((a,b)=> b.v-a.v || a.kind.localeCompare(b.kind));
-    order.forEach(d=>{
-      const key=d.v+':'+d.kind;
-      const c=Number(state.counts[key]||0);
-      if(!c) return;
-      const subtotal=c*d.v; items+=c; grand+=subtotal;
-      const tr=document.createElement('tr');
-      tr.innerHTML=`<td>${d.name} (${d.kind})</td><td class="num">${fmt(c)}</td><td class="num">₹ ${fmt(d.v)}</td><td class="num">₹ ${fmt(subtotal)}</td>`;
-      tbody.appendChild(tr);
-    });
-    const ts=new Date().toLocaleString('en-IN');
-    const ti=document.getElementById('print-total-items');
-    const gt=document.getElementById('print-grand-total');
-    const ti2=document.getElementById('print-total-items-dup');
-    const gt2=document.getElementById('print-grand-total-dup');
-    const gen=document.getElementById('print-generated');
-    if(ti) ti.textContent=fmt(items);
-    if(gt) gt.textContent=rupee(grand);
-    if(ti2) ti2.textContent=fmt(items);
-    if(gt2) gt2.textContent=rupee(grand);
-    if(gen) gen.textContent=ts;
-  }
-
-  grid.addEventListener('click',e=>{
-    const btn=e.target.closest('button');
+  // --- Events ---
+  gridRoot.addEventListener('click', (e)=>{
+    const btn = e.target.closest('button');
     if(!btn) return;
-    const key=btn.closest('article').dataset.key;
-    if(btn.dataset.action==='plus') state.counts[key]++;
-    if(btn.dataset.action==='minus') state.counts[key]=Math.max(0,state.counts[key]-1);
-    render();
-  });
-
-  grid.addEventListener('input',e=>{
-    const inp=e.target.closest('input');
-    if(!inp) return;
-    state.counts[inp.dataset.key]=Number(inp.value||0);
+    const card = btn.closest('article');
+    const key = card.dataset.key;
+    const input = card.querySelector('input.count-input');
+    if(btn.dataset.action==='plus') state.counts[key] = Number(input.value||0)+1;
+    if(btn.dataset.action==='minus') state.counts[key] = Math.max(0, Number(input.value||0)-1);
+    if(btn.dataset.action==='reset') state.counts[key] = 0;
+    input.value = state.counts[key];
     updateTotals();
   });
 
-  document.getElementById('clear-all').addEventListener('click',()=>{
+  gridRoot.addEventListener('input', (e)=>{
+    const inp = e.target.closest('input.count-input');
+    if(!inp) return;
+    inp.value = inp.value.replace(/\D+/g,'');
+    const key = inp.dataset.key;
+    state.counts[key] = Number(inp.value||0);
+    updateTotals();
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e)=>{
+    if(!state.focused) return;
+    const key = state.focused;
+    if(e.key==='+' || e.key==='='){ state.counts[key]=(state.counts[key]||0)+1; renderCountsOnly(key); e.preventDefault(); }
+    if(e.key==='-'){ state.counts[key]=Math.max(0,(state.counts[key]||0)-1); renderCountsOnly(key); e.preventDefault(); }
+    if(/^[0-9]$/.test(e.key)){
+      const v = (state.counts[key]||0).toString();
+      const next = Number((v==='0'? e.key : v+e.key).slice(0,6));
+      state.counts[key]=next; renderCountsOnly(key); e.preventDefault();
+    }
+    if(e.key.toLowerCase()==='c'){ state.counts[key]=0; renderCountsOnly(key); e.preventDefault(); }
+  });
+
+  function renderCountsOnly(key){
+    const inp = document.querySelector(`input[data-key="${key}"]`);
+    if(inp){ inp.value = state.counts[key]; updateTotals(); }
+  }
+
+  // Global controls
+  document.getElementById('clear-all').addEventListener('click', ()=>{
     for(const d of DENOMS) state.counts[d.v+':'+d.kind]=0;
     render();
   });
 
-  const sortSel=document.getElementById('sort-order');
-  sortSel.value=state.sort;
-  sortSel.addEventListener('change',()=>{state.sort=sortSel.value;localStorage.setItem('sort_order',state.sort);render();});
+  const sortSel = document.getElementById('sort-order');
+  sortSel.value = state.sort; 
+  sortSel.addEventListener('change', ()=>{ state.sort = sortSel.value; localStorage.setItem('sort_order', state.sort); render(); });
 
-  // Print button: generate layout then print
-  document.getElementById('print-summary').addEventListener('click',()=>{ preparePrint(); window.print(); });
-  // Also handle Ctrl/Cmd+P
-  window.addEventListener('beforeprint', preparePrint);
+  const realChk = document.getElementById('toggle-realistic');
+  realChk.checked = state.realistic; 
+  realChk.addEventListener('change', ()=>{ state.realistic = realChk.checked; localStorage.setItem('realistic_notes', state.realistic); render(); });
 
+  const darkChk = document.getElementById('toggle-dark');
+  darkChk.checked = state.dark; 
+  darkChk.addEventListener('change', ()=>{ state.dark = darkChk.checked; localStorage.setItem('dark_mode', state.dark); render(); });
+
+  const compactChk = document.getElementById('toggle-compact');
+  compactChk.checked = state.compact;
+  compactChk.addEventListener('change', ()=>{ state.compact = compactChk.checked; localStorage.setItem('compact_mode', state.compact); render(); });
+
+  document.getElementById('print-summary').addEventListener('click', ()=>{ window.print(); });
+
+  // Initial render
   render();
   </script>
 </body>
